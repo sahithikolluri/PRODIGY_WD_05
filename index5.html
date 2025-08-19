@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather · Professional Web App (Open-Meteo)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b1220; --card:#0f1a2e; --ink:#eaf1ff; --muted:#9ab0d1;
+    --brand:#4f8cff; --brand2:#5be9ff; --ok:#4df0c8; --warn:#ffd166;
+    --radius:18px; --shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 700px at -10% -10%,#1b2a56 0%,transparent 60%), radial-gradient(900px 700px at 110% 10%,#003c5a 0%,transparent 60%), linear-gradient(180deg,#07101d 0%, #0b1220 100%); color:var(--ink); font-family:Inter,system-ui,Segoe UI,Roboto,Arial; min-height:100svh; display:flex; align-items:center; justify-content:center; padding:24px}
+  /* Decorative gradient shapes */
+  .shape-square, .shape-circle{position:fixed; pointer-events:none; filter:blur(40px); opacity:.25; z-index:-1}
+  .shape-square{width:220px;height:220px;left:24px;top:24px;background:linear-gradient(180deg,#60a5ff,#2dd4bf); border-radius:24px}
+  .shape-circle{width:260px;height:260px;right:24px;bottom:24px;background:radial-gradient(circle at 30% 30%,#93c5fd, #06b6d4 60%, transparent 70%); border-radius:50%}
+  /* Shell */
+  .wrap{width:min(980px,100%); display:grid; gap:18px}
+  header{
+    padding:16px 18px; background:linear-gradient(90deg,var(--brand),var(--brand2));
+    color:#06101a; border-radius:16px; box-shadow:var(--shadow)
+  }
+  header h1{margin:0; font-size:1.25rem; letter-spacing:.3px}
+  .card{
+    background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.01));
+    border:1px solid rgba(95,149,255,.25); border-radius:var(--radius); padding:18px;
+    box-shadow:var(--shadow)
+  }
+  /* Controls */
+  .controls{display:grid; grid-template-columns: 1fr auto auto; gap:10px; align-items:center}
+  .search{
+    display:flex; gap:10px; background:#0a1528; border:1px solid rgba(95,149,255,.25);
+    border-radius:14px; padding:8px 10px
+  }
+  .search input{
+    flex:1; background:transparent; border:0; outline:0; color:var(--ink); font-size:1rem
+  }
+  .btn{
+    border:0; cursor:pointer; padding:10px 14px; font-weight:700; border-radius:12px; transition:transform .2s,opacity .2s;
+    background:linear-gradient(90deg,var(--brand),var(--brand2)); color:#06101a
+  }
+  .btn.secondary{background:#11233f; color:var(--ink); border:1px solid rgba(95,149,255,.25)}
+  .btn:hover{transform:translateY(-1px)}
+  .units{display:flex; gap:6px}
+  .units button{padding:8px 12px;border-radius:10px;border:1px solid rgba(95,149,255,.25); background:#10213b; color:var(--ink); cursor:pointer; font-weight:700}
+  .units button.active{background:linear-gradient(90deg,var(--brand),var(--brand2)); color:#06101a; border:0}
+
+  /* Results */
+  .grid{display:grid; grid-template-columns: 1fr 1fr; gap:18px}
+  .hero{display:flex; gap:16px; align-items:center}
+  .icon{width:68px; height:68px; border-radius:16px; display:grid; place-items:center; background:#0c1a31; border:1px solid rgba(95,149,255,.25)}
+  .location{font-weight:700; font-size:1.1rem}
+  .meta{color:var(--muted); font-size:.95rem}
+  .temp{font-size:2.6rem; font-weight:800; line-height:1}
+  .badges{display:flex; flex-wrap:wrap; gap:8px}
+  .badge{background:#0f223d; color:var(--ink); padding:8px 10px; border-radius:12px; border:1px solid rgba(95,149,255,.25); font-weight:600}
+  .subgrid{display:grid; grid-template-columns: repeat(3, 1fr); gap:10px}
+  .tile{background:#0c1a31; border:1px solid rgba(95,149,255,.25); border-radius:14px; padding:14px}
+  .tile h4{margin:0 0 6px; font-size:.85rem; color:var(--muted); font-weight:700}
+  .tile .val{font-size:1.3rem; font-weight:800}
+  .foot{color:var(--muted); text-align:center; font-size:.85rem}
+
+  /* Responsive */
+  @media (max-width:860px){
+    .grid{grid-template-columns:1fr}
+    .subgrid{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:520px){
+    .controls{grid-template-columns:1fr; gap:8px}
+    .subgrid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="shape-square"></div>
+<div class="shape-circle"></div>
+
+<div class="wrap">
+  <header class="card">
+    <h1>Weather — Professional Dashboard</h1>
+  </header>
+
+  <section class="card">
+    <div class="controls" role="search">
+      <div class="search" aria-label="Search by city">
+        <input id="q" type="search" placeholder="Search city or place (e.g., Hyderabad, London)" autocomplete="off" />
+        <button id="searchBtn" class="btn" aria-label="Search">Search</button>
+      </div>
+      <button id="geoBtn" class="btn secondary" aria-label="Use my location">Use My Location</button>
+      <div class="units" role="group" aria-label="Unit toggle">
+        <button id="cBtn" class="active" type="button">°C</button>
+        <button id="fBtn" type="button">°F</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" class="card" aria-live="polite">
+    <div class="grid">
+      <div>
+        <div class="hero">
+          <div class="icon" id="icon" aria-hidden="true"></div>
+          <div>
+            <div class="location" id="loc">Search a city or use your location</div>
+            <div class="meta" id="meta">—</div>
+          </div>
+        </div>
+        <div style="margin-top:16px" class="temp" id="temp">--°</div>
+        <div class="badges" style="margin-top:10px">
+          <span class="badge" id="desc">—</span>
+          <span class="badge" id="daynight">—</span>
+        </div>
+      </div>
+
+      <div class="subgrid">
+        <div class="tile">
+          <h4>Humidity</h4>
+          <div class="val"><span id="hum">--</span>%</div>
+        </div>
+        <div class="tile">
+          <h4>Wind</h4>
+          <div class="val"><span id="wind">--</span> <span id="windUnit">km/h</span></div>
+        </div>
+        <div class="tile">
+          <h4>Coordinates</h4>
+          <div class="val"><span id="lat">--</span>, <span id="lon">--</span></div>
+        </div>
+      </div>
+    </div>
+    <p id="note" class="foot" style="margin-top:14px">Powered by Open-Meteo · No API key required</p>
+  </section>
+
+  <p class="foot">© <span id="year"></span> Professional Weather UI</p>
+</div>
+
+<script>
+/** ======= CONFIG & UTILITIES ======= */
+const el = (id)=>document.getElementById(id);
+const yearEl = el('year'); yearEl.textContent = new Date().getFullYear();
+
+const weather
